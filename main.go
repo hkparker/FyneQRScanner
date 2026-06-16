@@ -13,8 +13,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/sensor"
-	"github.com/makiuchi-d/gozxing"
-	"github.com/makiuchi-d/gozxing/qrcode"
+	go_qr "github.com/piglig/go-qr"
 )
 
 //go:embed qr-guide.png
@@ -43,30 +42,26 @@ func main() {
 	guide.SetMinSize(fyne.Size{size, size})
 
 	scanner := make(chan image.Image)
-	qrReader := qrcode.NewQRCodeReader()
 	var dialogOpen atomic.Bool
 	go func() {
 		for frame := range scanner {
-			bmp, err := gozxing.NewBinaryBitmapFromImage(frame)
+			text, err := go_qr.Decode(frame)
 			if err == nil {
-				result, err := qrReader.Decode(bmp, nil)
-				if err == nil {
-					fyne.Do(func() {
-						if dialogOpen.Load() {
-							return
-						}
-						dialogOpen.Store(true)
+				fyne.Do(func() {
+					if dialogOpen.Load() {
+						return
+					}
+					dialogOpen.Store(true)
 
-						cameraDevice.StopPreview()
-						d := dialog.NewInformation("Scanned", result.GetText(), w)
-						d.SetOnClosed(func() {
-							dialogOpen.Store(false)
-							cameraDevice.StartPreview()
-						})
-						d.Show()
-
+					cameraDevice.StopPreview()
+					d := dialog.NewInformation("Scanned", text, w)
+					d.SetOnClosed(func() {
+						dialogOpen.Store(false)
+						cameraDevice.StartPreview()
 					})
-				}
+					d.Show()
+
+				})
 			}
 		}
 	}()
